@@ -5,6 +5,7 @@ import { requireAuth } from "../middleware/auth";
 const router = Router();
 
 const PAGE_SIZE = 12;
+const MIN_SEARCH_LENGTH = 3;
 const DIFFICULTIES = ["lahko", "srednje", "zahtevno"];
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -41,12 +42,31 @@ export async function findEvent(id: string) {
   return result.rows[0] ?? null;
 }
 
+export function parseSearchQuery(raw: unknown): string | null {
+  if (typeof raw !== "string") return null;
+  const value = raw.trim();
+  return value.length >= MIN_SEARCH_LENGTH ? value : null;
+}
+
+export function escapeLikePattern(value: string): string {
+  return value.replace(/[\\%_]/g, (char) => `\\${char}`);
+}
+
 router.get("/", async (req, res) => {
   const page = Math.max(1, Number(req.query.page) || 1);
   const offset = (page - 1) * PAGE_SIZE;
+  const search = parseSearchQuery(req.query.q);
+
+  let where = "e.status = 'published' AND e.starts_at > now()";
+  const params: unknown[] = [];
+  if (search) {
+    params.push(`%${escapeLikePattern(search)}%`);
+    where += ` AND e.title ILIKE $${params.length} ESCAPE '\\'`;
+  }
 
   const countResult = await pool.query(
-    "SELECT count(*) AS total FROM events WHERE status = 'published' AND starts_at > now()"
+    `SELECT count(*) AS total FROM events e WHERE ${where}`,
+    params
   );
   const total = countResult.rows[0].total;
 
@@ -57,10 +77,10 @@ router.get("/", async (req, res) => {
               WHERE p.event_id = e.id AND p.status = 'registered') AS participant_count
      FROM events e
      JOIN categories c ON c.id = e.category_id
-     WHERE e.status = 'published' AND e.starts_at > now()
+     WHERE ${where}
      ORDER BY e.starts_at ASC
-     LIMIT $1 OFFSET $2`,
-    [PAGE_SIZE, offset]
+     LIMIT $${params.length + 1} OFFSET $${params.length + 2}`,
+    [...params, PAGE_SIZE, offset]
   );
 
   const events = result.rows.map((e) => ({
