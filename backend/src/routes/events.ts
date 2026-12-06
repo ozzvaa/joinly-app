@@ -52,17 +52,73 @@ export function escapeLikePattern(value: string): string {
   return value.replace(/[\\%_]/g, (char) => `\\${char}`);
 }
 
+export type EventListFilter = { where: string; params: unknown[] } | { error: string };
+
+function optionalString(raw: unknown): string | null {
+  if (typeof raw !== "string") return null;
+  const value = raw.trim();
+  return value ? value : null;
+}
+
+export function buildEventListFilter(query: Record<string, unknown>): EventListFilter {
+  const conditions = ["e.status = 'published'", "e.starts_at > now()"];
+  const params: unknown[] = [];
+  const addCondition = (sql: (placeholder: string) => string, value: unknown) => {
+    params.push(value);
+    conditions.push(sql(`$${params.length}`));
+  };
+
+  const search = parseSearchQuery(query.q);
+  if (search) {
+    addCondition((p) => `e.title ILIKE ${p} ESCAPE '\\'`, `%${escapeLikePattern(search)}%`);
+  }
+
+  const categoryId = optionalString(query.categoryId);
+  if (categoryId) {
+    if (!UUID_REGEX.test(categoryId)) return { error: "Neveljavna kategorija." };
+    addCondition((p) => `e.category_id = ${p}`, categoryId);
+  }
+
+  const region = optionalString(query.region);
+  if (region) addCondition((p) => `e.region = ${p}`, region);
+
+  const difficulty = optionalString(query.difficulty);
+  if (difficulty) {
+    if (!DIFFICULTIES.includes(difficulty)) return { error: "Neveljavna težavnost." };
+    addCondition((p) => `e.difficulty = ${p}`, difficulty);
+  }
+
+  const fromRaw = optionalString(query.from);
+  const toRaw = optionalString(query.to);
+  const from = fromRaw ? new Date(fromRaw) : null;
+  const to = toRaw ? new Date(toRaw) : null;
+  if ((from && Number.isNaN(from.getTime())) || (to && Number.isNaN(to.getTime()))) {
+    return { error: "Neveljaven datum." };
+  }
+  if (from && to && from > to) return { error: "Datum od ne sme biti po datumu do." };
+  if (from) addCondition((p) => `e.starts_at >= ${p}`, from);
+  if (to) addCondition((p) => `e.starts_at < ${p}`, to);
+
+  if (query.freeOnly === "true") {
+    conditions.push(
+      `e.capacity > (SELECT count(*) FROM participations p
+        WHERE p.event_id = e.id AND p.status = 'registered')`
+    );
+  }
+
+  return { where: conditions.join(" AND "), params };
+}
+
 router.get("/", async (req, res) => {
   const page = Math.max(1, Number(req.query.page) || 1);
   const offset = (page - 1) * PAGE_SIZE;
-  const search = parseSearchQuery(req.query.q);
 
-  let where = "e.status = 'published' AND e.starts_at > now()";
-  const params: unknown[] = [];
-  if (search) {
-    params.push(`%${escapeLikePattern(search)}%`);
-    where += ` AND e.title ILIKE $${params.length} ESCAPE '\\'`;
+  const filter = buildEventListFilter(req.query);
+  if ("error" in filter) {
+    res.status(400).json({ error: filter.error });
+    return;
   }
+  const { where, params } = filter;
 
   const countResult = await pool.query(
     `SELECT count(*) AS total FROM events e WHERE ${where}`,

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { EMPTY_FILTERS } from "./filters";
 import { buildEventsPath, normalizeSearch } from "./search";
 
 describe("normalizeSearch", () => {
@@ -28,5 +29,19 @@ describe("buildEventsPath", () => {
 
   it("encodes non-ASCII characters", () => {
     expect(buildEventsPath(1, "Šmarna")).toBe("/api/events?page=1&q=%C5%A0marna");
+  });
+
+  it("adds only the set filters after the search parameter", () => {
+    const filters = { ...EMPTY_FILTERS, region: "Jugovzhodna Slovenija", difficulty: "lahko", freeOnly: true };
+    expect(buildEventsPath(1, "pohod", filters)).toBe(
+      "/api/events?page=1&q=pohod&region=Jugovzhodna%20Slovenija&difficulty=lahko&freeOnly=true"
+    );
+  });
+
+  it("sends encoded day boundaries for the date filters", () => {
+    const filters = { ...EMPTY_FILTERS, dateFrom: "2035-01-01", dateTo: "2035-01-01" };
+    const from = encodeURIComponent(new Date(2035, 0, 1).toISOString());
+    const to = encodeURIComponent(new Date(2035, 0, 2).toISOString());
+    expect(buildEventsPath(1, "", filters)).toBe(`/api/events?page=1&from=${from}&to=${to}`);
   });
 });
