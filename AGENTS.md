@@ -102,12 +102,45 @@ npm test
 (po potrebi še `npm run build` za preverjanje tipov). Vse mora biti uspešno – enako preverja CI.
 Če kaj pade, napako odpravi; če je ne moreš, to jasno sporoči uporabniku z izpisom napake. Nikoli ne izklapljaj lint pravil ali preskakuj testov, da bi prišel skozi.
 
+## Senzorji in varnostne omejitve (Claude Code)
+
+Konfiguracija je v `.claude/settings.json` (commitana, velja za vse v ekipi).
+
+**Hook po urejanju kode** – `.claude/hooks/lint-changed-file.mjs` se sproži po vsakem `Edit`/`Write`:
+- za `.ts/.tsx/.js/.jsx/.mjs/.cjs` datoteke v `backend/` ali `frontend/` zažene `eslint --fix` s konfiguracijo tega projekta;
+- preostale napake vrne agentu (izhodna koda 2), da jih popravi, preden nadaljuje;
+- ne nadomešča ukazov iz razdelka „Obvezno pred oddajo spremembe“ – hook preveri samo eno datoteko, `npm run lint` in `npm test` je še vedno treba zagnati.
+
+**Prepovedano agentu** (`permissions.deny`; pravilo prepoved vedno prevlada nad dovoljenjem):
+
+| Kategorija | Pravila |
+|---|---|
+| Skrivnosti (branje in pisanje) | `.env`, `.env.local`, `.env.development`, `.env.production`, `.env.test`, `.env.*.local`, `.neon` (dovoljen je samo `.env.example`) |
+| Zasebni ključi | `*.pem`, `*.key`, `id_rsa*`, `id_ed25519*`, `~/.ssh/**` |
+| Nevarni ukazi (Bash in PowerShell) | `rm -rf` / `rm -fr` / `Remove-Item -Recurse`, `git push --force` / `-f` (tudi `--force-with-lease`), `git reset --hard`, `git clean -f` |
+
+Omejitve:
+- Pravila za datoteke veljajo za orodja Claude Code (Read/Edit/Write in preusmeritve v lupini) ter za `cat` posameznih `.env` datotek; drugih načinov branja v lupini (npr. `node -e`) ne pokrijejo v celoti. Zato pravilo „Nikoli ne izpisuj skrivnosti“ spodaj ostaja obvezno.
+- Prepovedi so v projektnih nastavitvah; posameznik jih lahko zaostri v `.claude/settings.local.json` (ni v gitu), omili pa jih ne more, ker prepoved prevlada.
+
+## MCP strežniki
+
+| Orodje | Datoteka | Strežnik | Namen |
+|---|---|---|---|
+| Claude Code | `.mcp.json` | `playwright` (`@playwright/mcp`, lokalno prek `npx`) | upravljanje brskalnika: ročno preverjanje UI in acceptance kriterijev na http://localhost:5173 |
+| Codex | `.codex/config.toml` | `Neon` (HTTP, OAuth) | dostop do Neon baze |
+
+- Playwright ne potrebuje tokenov ali gesel; teče z `--isolated` (začasni profil brskalnika, brez piškotkov uporabnika). Potrebuje Node.js in nameščen Chrome.
+- Ob prvem zagonu Claude Code v repozitoriju strežnik odobri (`claude mcp list` pokaže stanje; ob zagonu `claude` potrdi „playwright“).
+- Uporaba: zaženi aplikacijo (`docker compose up -d`), nato agentu naroči npr. „Z Playwright MCP preveri iskanje na strani Dogodki“.
+- Tokenov in gesel nikoli ne zapisuj v `.mcp.json` ali `.codex/config.toml`; za strežnike, ki jih potrebujejo, uporabi OAuth ali okoljske spremenljivke (`"env": { "TOKEN": "${TOKEN}" }`).
+
 ## Ne spreminjaj brez izrecne potrditve uporabnika
 
 - `db/` – SQL shema in seed (migracije baze). Spremembe sheme vplivajo na obstoječe podatke in produkcijo.
 - `.github/workflows/` – CI/CD cevovod in deploy.
 - Konfiguracije okolja: `.env`, `.env.example`, `docker-compose.yml`, `vercel.json`.
-- `.codex/`, `.agents/`, `.claude/`, `skills-lock.json` – konfiguracija agentov in orodij.
+- `.codex/`, `.agents/`, `.claude/`, `.mcp.json`, `skills-lock.json` – konfiguracija agentov in orodij.
 - `package.json` odvisnosti in `package-lock.json` (dodajanje/posodabljanje paketov).
 - Konfiguracije orodij: `tsconfig*.json`, `eslint.config.*`, `vite.config.ts`, `vitest.config.mts`.
 - Obstoječi ADR-ji v `docs/adr/` (sprejete odločitve se ne prepisujejo; dodaj nov ADR).

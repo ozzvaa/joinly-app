@@ -157,6 +157,23 @@ h1 { font-weight: 800; }
 .tag-outline { background: transparent; border: 1px solid var(--border); color: var(--muted); }
 .free-spots { font-size: 14px; font-weight: 700; }
 
+.search-bar {
+  display: flex; gap: 12px;
+  margin-bottom: 24px;
+}
+.search-bar input {
+  flex: 1;
+  padding: 11px 14px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  font-size: 15px; font-family: inherit;
+}
+.search-bar input:focus {
+  outline: none;
+  border-color: var(--green);
+  box-shadow: 0 0 0 3px var(--green-light);
+}
+
 .empty-state {
   padding: 48px; text-align: center;
   border: 2px dashed var(--border); border-radius: var(--radius);

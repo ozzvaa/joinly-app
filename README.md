@@ -121,6 +121,48 @@ docker compose down -v
 docker compose up -d
 ```
 
+## Agentno programiranje
+
+### Izbrano orodje: Claude Code
+
+Za agentno programiranje uporabljamo [Claude Code](https://docs.claude.com/en/docs/claude-code/overview). Agent pri delu upošteva pravila iz `AGENTS.md`. `CLAUDE.md` samo uvozi `AGENTS.md`, zato pravila ostanejo na enem mestu.
+
+**Namestitev in zagon:**
+
+```bash
+npm install -g @anthropic-ai/claude-code   # enkratna namestitev (potrebuje Node.js)
+cd joinly-app                              # koren repozitorija
+claude                                     # zagon agenta v terminalu
+```
+
+Claude Code lahko uporabljamo tudi prek razširitve za VS Code ali JetBrains. Ob prvem zagonu v repozitoriju:
+
+1. se prijavimo s svojim Claude računom;
+2. potrdimo projektni MCP strežnik `playwright` iz `.mcp.json` (stanje preverimo z `claude mcp list`).
+
+**Primeri uporabe:**
+
+- `/feature-development US-07`: razvoj funkcionalnosti po uporabniški zgodbi (specifikacija → plan → naloge → implementacija → preverjanje → PR);
+- `/adr-syntax`: pisanje novega ADR-ja;
+- „Z Playwright preveri iskanje na strani Dogodki“: preverjanje UI v brskalniku. Aplikacija mora teči (`docker compose up -d`).
+
+### Datoteke za agenta
+
+| Datoteka / mapa | Namen |
+|---|---|
+| `AGENTS.md` | Glavna navodila za agente: ukazi, struktura projekta, konvencije, obvezni koraki pred oddajo (`npm run lint`, `npm test`) in datoteke, ki jih agent ne sme spreminjati brez potrditve. |
+| `CLAUDE.md` | Vstopna točka za Claude Code, ki uvozi `AGENTS.md`. |
+| `.claude/settings.json` | Projektne nastavitve Claude Code: prepovedi (`.env` in skrivnosti, zasebni ključi, nevarni ukazi, kot sta `rm -rf` in `git push --force`) ter hook po urejanju. |
+| `.claude/hooks/lint-changed-file.mjs` | Hook, ki po vsakem `Edit`/`Write` na spremenjeni datoteki zažene `eslint --fix` in agentu vrne preostale napake. |
+| `.claude/skills/feature-development/` | Skill za razvoj funkcionalnosti od uporabniške zgodbe do PR-ja. |
+| `.claude/skills/adr-syntax/` | Skill za pisanje ADR-jev po predlogi `docs/adr/adr-template.md`. |
+| `.mcp.json` | MCP strežnik `playwright` za upravljanje brskalnika (preverjanje UI na http://localhost:5173). |
+| `.codex/config.toml` | Konfiguracija za Codex (MCP strežnik Neon). |
+| `.agents/skills/`, `skills-lock.json` | Zunanji skilli (npr. `neon`) in njihove zaklenjene različice. |
+| `docs/specs/<nnn>-<ime>/` | Izdelki agenta pri razvoju funkcionalnosti: `spec.md`, `plan.md` in `tasks.md`. |
+
+Datoteka `.claude/settings.local.json` je osebna, zato je ne commitamo. Mapa `.playwright-mcp/` je v `.gitignore`, saj Playwright vanjo shranjuje začasne posnetke in dnevnike.
+
 ## Avtor
 
 Jan Milošič in Matevž Ozvatič
