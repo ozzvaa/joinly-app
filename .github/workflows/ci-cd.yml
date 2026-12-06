@@ -140,7 +140,6 @@ jobs:
         with:
           name: backend-build
           path: |
-            backend/dist/
             backend/node_modules/
             backend/package.json
             backend/package-lock.json
@@ -157,6 +156,13 @@ jobs:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
           VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
           VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+
+      # Vercel's Express builder flattens an existing backend/dist into the
+      # function root while node_modules stay under backend/, which breaks
+      # module resolution at runtime ("Cannot find module 'express'").
+      - name: Remove backend tsc output before Vercel build
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: rm -rf backend/dist
 
       - name: Build Vercel deployment output
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
