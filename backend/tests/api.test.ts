@@ -202,6 +202,106 @@ describe("GET /api/events search", () => {
   });
 });
 
+describe("GET /api/events filters", () => {
+  beforeEach(() => query.mockReset());
+
+  const categoryId = "11111111-1111-4111-8111-111111111111";
+  const freeSpotsCondition = "e.capacity > (SELECT count(*) FROM participations p";
+
+  function mockEventList(total = 0) {
+    query.mockResolvedValueOnce({ rows: [{ total }] });
+    query.mockResolvedValueOnce({ rows: [] });
+  }
+
+  it.each([
+    [{ categoryId }, "e.category_id = $1", categoryId],
+    [{ region: "Gorenjska" }, "e.region = $1", "Gorenjska"],
+    [{ difficulty: "zahtevno" }, "e.difficulty = $1", "zahtevno"],
+    [{ from: "2035-01-01T00:00:00.000Z" }, "e.starts_at >= $1", new Date("2035-01-01T00:00:00.000Z")],
+    [{ to: "2035-01-02T00:00:00.000Z" }, "e.starts_at < $1", new Date("2035-01-02T00:00:00.000Z")],
+  ])("applies the %j filter to both queries", async (params, condition, value) => {
+    mockEventList();
+
+    const response = await request(app).get("/api/events").query(params);
+
+    expect(response.status).toBe(200);
+    const [countSql, countParams] = query.mock.calls[0];
+    expect(countSql).toContain(condition);
+    expect(countParams).toEqual([value]);
+    const [listSql, listParams] = query.mock.calls[1];
+    expect(listSql).toContain(condition);
+    expect(listParams).toEqual([value, 12, 0]);
+  });
+
+  it("combines the search query with all filters and paginates the matches", async () => {
+    mockEventList(25);
+
+    const response = await request(app).get("/api/events").query({
+      q: "pohod", categoryId, region: "Gorenjska", difficulty: "lahko",
+      from: "2035-01-01T00:00:00.000Z", to: "2035-01-08T00:00:00.000Z", freeOnly: "true", page: "3",
+    });
+
+    expect(response.status).toBe(200);
+    expect(response.body.totalPages).toBe(3);
+    const [countSql, countParams] = query.mock.calls[0];
+    const [listSql, listParams] = query.mock.calls[1];
+    for (const sql of [countSql, listSql]) {
+      expect(sql).toContain("e.status = 'published' AND e.starts_at > now()");
+      expect(sql).toContain("e.title ILIKE $1");
+      expect(sql).toContain("e.category_id = $2");
+      expect(sql).toContain("e.region = $3");
+      expect(sql).toContain("e.difficulty = $4");
+      expect(sql).toContain("e.starts_at >= $5");
+      expect(sql).toContain("e.starts_at < $6");
+      expect(sql).toContain(freeSpotsCondition);
+    }
+    const filterParams = [
+      "%pohod%", categoryId, "Gorenjska", "lahko",
+      new Date("2035-01-01T00:00:00.000Z"), new Date("2035-01-08T00:00:00.000Z"),
+    ];
+    expect(countParams).toEqual(filterParams);
+    expect(listSql).toContain("ORDER BY e.starts_at ASC");
+    expect(listSql).toContain("LIMIT $7 OFFSET $8");
+    expect(listParams).toEqual([...filterParams, 12, 24]);
+  });
+
+  it("only restricts to events with free spots when freeOnly is true", async () => {
+    mockEventList();
+    await request(app).get("/api/events?freeOnly=true");
+    expect(query.mock.calls[0][0]).toContain(freeSpotsCondition);
+    expect(query.mock.calls[0][0]).toContain("p.status = 'registered'");
+
+    query.mockReset();
+    mockEventList();
+    await request(app).get("/api/events?freeOnly=false");
+    expect(query.mock.calls[0][0]).not.toContain(freeSpotsCondition);
+  });
+
+  it("ignores empty filter parameters", async () => {
+    mockEventList();
+
+    const response = await request(app).get("/api/events?categoryId=&region=%20&difficulty=&from=&to=");
+
+    expect(response.status).toBe(200);
+    expect(query.mock.calls[0][1]).toEqual([]);
+    expect(query.mock.calls[1][1]).toEqual([12, 0]);
+  });
+
+  it.each([
+    [{ categoryId: "not-a-uuid" }, "Neveljavna kategorija."],
+    [{ difficulty: "ekstremno" }, "Neveljavna težavnost."],
+    [{ from: "ni-datum" }, "Neveljaven datum."],
+    [{ to: "2035-13-45" }, "Neveljaven datum."],
+    [{ from: "2035-01-10T00:00:00.000Z", to: "2035-01-01T00:00:00.000Z" }, "Datum od ne sme biti po datumu do."],
+  ])("rejects invalid filter %j without querying the database", async (params, error) => {
+    const response = await request(app).get("/api/events").query(params);
+
+    expect(response.status).toBe(400);
+    expect(response.body).toEqual({ error });
+    expect(query).not.toHaveBeenCalled();
+  });
+});
+
 function validEvent(overrides: Record<string, unknown> = {}) {
   return {
     title: "Pohod", description: "Kratek pohod", categoryId: "category-1",

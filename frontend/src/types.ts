@@ -1,3 +1,17 @@
+export interface Category {
+  id: string;
+  name: string;
+}
+
+export interface EventFilters {
+  categoryId: string;
+  region: string;
+  difficulty: string;
+  dateFrom: string;
+  dateTo: string;
+  freeOnly: boolean;
+}
+
 export interface EventListItem {
   id: string;
   title: string;

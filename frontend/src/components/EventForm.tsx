@@ -1,13 +1,8 @@
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import { DIFFICULTIES, REGIONS } from "../constants";
-import type { EventFormValues } from "../types";
+import type { Category, EventFormValues } from "../types";
 import { apiUrl } from "../utils/api";
-
-interface Category {
-  id: string;
-  name: string;
-}
 
 interface Props {
   initialValues: EventFormValues;

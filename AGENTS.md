@@ -27,6 +27,14 @@ docker compose down -v      # ponastavitev baze (izbriše podatke)
 Vite v razvoju preusmeri `/api` na `http://localhost:3000`. Backend bere `.env` iz korena repozitorija.
 Testi ne potrebujejo baze (backend v testih mocka `pool` iz `src/db`).
 
+MCP strežnik (`cd mcp-server`, Python ≥ 3.11, podrobnosti v `mcp-server/README.md`):
+
+| Namen | Ukaz (Windows: `.venv/Scripts/…`, Linux/macOS: `.venv/bin/…`) |
+|---|---|
+| Namestitev | `python -m venv .venv` in `.venv/Scripts/pip install -e ".[dev]"` |
+| Lint | `.venv/Scripts/python -m ruff check .` in `.venv/Scripts/python -m ruff format --check .` |
+| Testi | `.venv/Scripts/python -m pytest` (ne potrebujejo backenda ali baze) |
+
 ## Struktura projekta
 
 ```
@@ -45,6 +53,10 @@ frontend/
   src/utils/            api.ts (apiUrl), format.ts + testi
   src/types.ts          skupni TS tipi za podatke iz API-ja
   src/constants.ts      konstante (npr. regije, težavnosti)
+mcp-server/             MCP strežnik v Pythonu (uradni SDK mcp), kliče REST API kot račun agenta
+  run.mjs               zaganjalnik za .mcp.json (Node; najde .venv)
+  src/joinly_mcp/       server.py (orodja, viri), client.py (HTTP + prijava), config.py (okolje)
+  tests/                pytest (MCP klient v procesu, httpx.MockTransport)
 db/                     SQL shema (001_schema.sql) in seed (002_seed.sql)
 docs/                   projektna dokumentacija, ADR-ji, wireframi
 .github/workflows/      CI/CD (lint, test, build, deploy na Vercel)
@@ -55,7 +67,7 @@ vercel.json             konfiguracija produkcijske namestitve
 
 - `docs/05-uporabniske-zgodbe.md` – uporabniške zgodbe (US-xx) z acceptance kriteriji.
   **Preberi pred implementacijo ali spreminjanjem funkcionalnosti**; obnašanje in sporočila naj se ujemajo s kriteriji.
-- `docs/adr/` – arhitekturne odločitve (ADR 0001–0008).
+- `docs/adr/` – arhitekturne odločitve (ADR 0001–0009).
   **Preberi pred spremembami arhitekture, odvisnosti, avtentikacije/avtorizacije ali dostopa do baze.**
   Nova pomembna odločitev → nov ADR po `docs/adr/adr-template.md` (naslednja številka).
 - `docs/03-podatkovni-model.md` – podatkovni model; preberi pred delom s SQL poizvedbami ali shemo.
@@ -100,6 +112,7 @@ npm test
 ```
 
 (po potrebi še `npm run build` za preverjanje tipov). Vse mora biti uspešno – enako preverja CI.
+Za spremembe v `mcp-server/` poženi `ruff check`, `ruff format --check` in `pytest` (ukazi zgoraj); CI jih ne poganja.
 Če kaj pade, napako odpravi; če je ne moreš, to jasno sporoči uporabniku z izpisom napake. Nikoli ne izklapljaj lint pravil ali preskakuj testov, da bi prišel skozi.
 
 ## Senzorji in varnostne omejitve (Claude Code)
@@ -128,11 +141,13 @@ Omejitve:
 | Orodje | Datoteka | Strežnik | Namen |
 |---|---|---|---|
 | Claude Code | `.mcp.json` | `playwright` (`@playwright/mcp`, lokalno prek `npx`) | upravljanje brskalnika: ročno preverjanje UI in acceptance kriterijev na http://localhost:5173 |
+| Claude Code | `.mcp.json` | `joinly` (`node mcp-server/run.mjs`, lokalno prek stdio) | uporaba aplikacije prek API-ja kot račun agenta: iskanje/filtriranje dogodkov, profil, ustvarjanje dogodkov, prijava/odjava |
 | Codex | `.codex/config.toml` | `Neon` (HTTP, OAuth) | dostop do Neon baze |
 
 - Playwright ne potrebuje tokenov ali gesel; teče z `--isolated` (začasni profil brskalnika, brez piškotkov uporabnika). Potrebuje Node.js in nameščen Chrome.
 - Ob prvem zagonu Claude Code v repozitoriju strežnik odobri (`claude mcp list` pokaže stanje; ob zagonu `claude` potrdi „playwright“).
 - Uporaba: zaženi aplikacijo (`docker compose up -d`), nato agentu naroči npr. „Z Playwright MCP preveri iskanje na strani Dogodki“.
+- `joinly` potrebuje nameščen `mcp-server/.venv` in poverilnice računa agenta (`JOINLY_AGENT_EMAIL`, `JOINLY_AGENT_PASSWORD`, neobvezno `JOINLY_API_URL`) v okolju ali v `mcp-server/.env` (ni v gitu; agent je ne bere). Pisalna orodja spreminjajo podatke v bazi, na katero kaže `JOINLY_API_URL` – pred uporabo na produkciji vprašaj uporabnika.
 - Tokenov in gesel nikoli ne zapisuj v `.mcp.json` ali `.codex/config.toml`; za strežnike, ki jih potrebujejo, uporabi OAuth ali okoljske spremenljivke (`"env": { "TOKEN": "${TOKEN}" }`).
 
 ## Ne spreminjaj brez izrecne potrditve uporabnika
