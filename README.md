@@ -57,10 +57,42 @@ cd joinly-app
 cp .env.example .env
 ```
 
-### 3. Zagon podatkovne baze
+Backend vedno prebere `.env`. Če je nastavljen `NODE_ENV` (v procesu ali v `.env`), pred tem prebere še
+`.env.<NODE_ENV>`, katerega vrednosti imajo prednost. Tako lahko `.env` kaže na oddaljeno bazo,
+`.env.development` pa na lokalno bazo v dockerju:
+
+```bash
+# .env.development
+DATABASE_URL=postgresql://root@localhost:26257/joinly?sslmode=disable
+```
+
+```powershell
+# PowerShell
+$env:NODE_ENV="development"; npm run dev
+```
+
+```bash
+# bash
+NODE_ENV=development npm run dev
+```
+
+### Zagon vsega v dockerju (baza + backend + frontend)
 
 ```bash
 docker compose up -d
+```
+
+- frontend: http://localhost:5173
+- backend: http://localhost:3000
+- CockroachDB admin UI: http://localhost:8081
+
+Backend v dockerju teče z `NODE_ENV=development` in uporablja bazo iz dockerja. Koda je priklopljena kot volume,
+zato se spremembe samodejno naložijo. Če želiš ročni zagon (koraki 4 in 5), zaženi samo bazo: `docker compose up -d db`.
+
+### 3. Zagon podatkovne baze
+
+```bash
+docker compose up -d db
 ```
 
 ### 4. Zagon backenda
