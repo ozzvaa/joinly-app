@@ -13,6 +13,7 @@ coverage/
 .DS_Store
 
 *.log
+megalinter-reports/
 .neon
 
 .playwright-mcp/

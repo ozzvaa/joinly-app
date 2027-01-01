@@ -9,6 +9,8 @@ import app from "../src/app";
 
 process.env.JWT_SECRET = "test-secret";
 
+// Testna skrivnost, ne prava poverilnica.
+// nosemgrep: javascript.jsonwebtoken.security.jwt-hardcode.hardcoded-jwt-secret
 const token = jwt.sign({ id: "user-1", role: "user" }, process.env.JWT_SECRET);
 
 describe("POST /api/auth/register validation", () => {
