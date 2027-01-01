@@ -19,5 +19,12 @@ export default tseslint.config(
       sourceType: "module",
       globals: globals.node,
     },
+
+    rules: {
+      // typescript-eslint za TS izklopi no-unreachable, zato ga vklopimo izrecno.
+      "no-unreachable": "error",
+      "@typescript-eslint/no-unused-vars": "error",
+      complexity: ["error", 20],
+    },
   }
 );

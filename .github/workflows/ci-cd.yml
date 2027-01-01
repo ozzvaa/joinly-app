@@ -129,6 +129,48 @@ jobs:
           bash .github/scripts/pr-comment.sh "Lint" "$JOB_STATUS" "" lint-frontend.txt lint-backend.txt |
             gh pr comment "$PR_NUMBER" --body-file -
 
+  megalinter:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # potrebno za primerjavo z main
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      # ESLint konfiguraciji uvozita vtičnike iz node_modules svojega projekta.
+      - name: Install frontend dependencies
+        run: npm ci
+        working-directory: frontend
+
+      - name: Install backend dependencies
+        run: npm ci
+        working-directory: backend
+
+      # Nastavitve so v .mega-linter.yml; MegaLinter sam objavi komentar na PR.
+      - name: Run MegaLinter
+        uses: oxsecurity/megalinter/flavors/javascript@v10.2.0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Upload MegaLinter reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: megalinter-reports
+          path: megalinter-reports/
+          if-no-files-found: ignore
+
   e2e:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest

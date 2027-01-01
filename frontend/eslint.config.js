@@ -19,6 +19,10 @@ export default defineConfig([
       globals: globals.browser,
     },
     rules: {
+      // typescript-eslint za TS izklopi no-unreachable, zato ga vklopimo izrecno.
+      "no-unreachable": "error",
+      "@typescript-eslint/no-unused-vars": "error",
+      complexity: ["error", 20],
       "react-refresh/only-export-components": [
         "error",
         { allowExportNames: ["useAuth"] },

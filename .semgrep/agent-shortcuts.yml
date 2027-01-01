@@ -1,0 +1,39 @@
+# Preverjanja za pogoste bližnjice pri razvoju z AI agenti.
+rules:
+  - id: no-swallowed-errors
+    languages: [typescript, javascript]
+    severity: ERROR
+    message: Napaka je pogoltnjena (prazen catch). Obravnavaj jo ali jo posreduj naprej.
+    pattern-either:
+      - pattern: try { ... } catch { }
+      - pattern: try { ... } catch ($E) { }
+      - pattern: try { ... } catch { } finally { ... }
+      - pattern: try { ... } catch ($E) { } finally { ... }
+      - pattern: $PROMISE.catch(() => { })
+      - pattern: $PROMISE.catch(($E) => { })
+
+  - id: no-unfinished-implementation
+    languages: [typescript, javascript]
+    severity: ERROR
+    message: Nedokončana implementacija. Dokončaj jo pred združitvijo.
+    pattern-either:
+      - pattern: throw new NotImplementedError(...)
+      - patterns:
+          - pattern: throw new Error($MSG)
+          - metavariable-regex:
+              metavariable: $MSG
+              regex: (?i).*(not.?implemented|\btodo\b|ni implementiran)
+
+  - id: no-skipped-tests
+    languages: [typescript, javascript]
+    severity: ERROR
+    message: Test je preskočen ali izločen (.skip, .only, .todo, .fixme). Popravi ga in ponovno vključi.
+    patterns:
+      - pattern-either:
+          - pattern: $TEST.skip(...)
+          - pattern: $TEST.only(...)
+          - pattern: $TEST.todo(...)
+          - pattern: $TEST.fixme(...)
+      - metavariable-regex:
+          metavariable: $TEST
+          regex: ^(test|it|describe|test\.describe)$

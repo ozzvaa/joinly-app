@@ -1,0 +1,51 @@
+# MegaLinter – dokumentacija nastavitev: https://megalinter.io/latest/config-file/
+
+ENABLE_LINTERS:
+  - TYPESCRIPT_ES # kakovost kode: backend in frontend (.ts)
+  - TSX_ESLINT # kakovost kode: React komponente (.tsx)
+  - COPYPASTE_JSCPD # podvojena koda (prag v .jscpd.json)
+  - REPOSITORY_SEMGREP # varnost kode + bližnjice agentov
+  - REPOSITORY_TRIVY # ranljivosti v odvisnostih
+
+# Analizira samo datoteke, spremenjene glede na main.
+# Izjemi sta JSCPD in Trivy, ki po zasnovi vedno pregledata celoten repozitorij.
+VALIDATE_ALL_CODEBASE: false
+DEFAULT_BRANCH: main
+
+APPLY_FIXES: none
+DISABLE_ERRORS: false
+GITHUB_COMMENT_REPORTER: true
+GITHUB_STATUS_REPORTER: false
+
+ADDITIONAL_EXCLUDED_DIRECTORIES:
+  - build
+  - coverage
+  - mcp-server
+  - playwright-report
+  - test-results
+
+# ESLint: RULES_PATH le aktivira linter (v korenu ni konfiguracije), LINTER_DEFAULT pa pomeni,
+# da ESLint za vsako datoteko sam najde backend/eslint.config.mjs oz. frontend/eslint.config.js.
+TYPESCRIPT_ES_CONFIG_FILE: LINTER_DEFAULT
+TYPESCRIPT_ES_RULES_PATH: backend
+TYPESCRIPT_ES_FILTER_REGEX_INCLUDE: (backend|frontend)/
+TSX_ESLINT_CONFIG_FILE: LINTER_DEFAULT
+TSX_ESLINT_RULES_PATH: frontend
+TSX_ESLINT_FILTER_REGEX_INCLUDE: frontend/
+
+# Semgrep dobi seznam spremenjenih datotek namesto celotnega repozitorija.
+REPOSITORY_SEMGREP_CLI_LINT_MODE: list_of_files
+REPOSITORY_SEMGREP_FILE_EXTENSIONS: [".ts", ".tsx", ".js", ".mjs"]
+REPOSITORY_SEMGREP_RULESETS:
+  - p/typescript
+  - p/react
+  - p/expressjs
+  - p/jwt
+  - p/sql-injection
+  - .semgrep/agent-shortcuts.yml
+
+# Trivy prebere package-lock.json v backend/, frontend/ in e2e/.
+REPOSITORY_TRIVY_ARGUMENTS:
+  - --severity
+  - HIGH,CRITICAL
+  - --include-dev-deps

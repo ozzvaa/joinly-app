@@ -1,0 +1,6 @@
+# Nadomesti privzeti seznam Semgrepa, ki bi izpustil tudi teste (tests/, *.test.ts),
+# te pa potrebujemo za pravilo no-skipped-tests.
+node_modules/
+dist/
+build/
+coverage/

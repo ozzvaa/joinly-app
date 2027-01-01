@@ -119,8 +119,10 @@ router.get("/", async (req, res) => {
     return;
   }
   const { where, params } = filter;
+  // "where" vsebuje samo fiksne pogoje z oznakami $n; uporabnikove vrednosti so v "params".
 
   const countResult = await pool.query(
+    // nosemgrep: javascript.express.security.injection.tainted-sql-string.tainted-sql-string
     `SELECT count(*) AS total FROM events e WHERE ${where}`,
     params
   );
@@ -133,7 +135,7 @@ router.get("/", async (req, res) => {
               WHERE p.event_id = e.id AND p.status = 'registered') AS participant_count
      FROM events e
      JOIN categories c ON c.id = e.category_id
-     WHERE ${where}
+     WHERE ${where /* nosemgrep: javascript.express.security.injection.tainted-sql-string.tainted-sql-string */}
      ORDER BY e.starts_at ASC
      LIMIT $${params.length + 1} OFFSET $${params.length + 2}`,
     [...params, PAGE_SIZE, offset]
