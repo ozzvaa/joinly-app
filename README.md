@@ -12,6 +12,8 @@ Aplikacija je dostopna na [joinly-app-tau.vercel.app](https://joinly-app-tau.ver
 
 GitHub Actions ob pull requestu proti veji `main` in ob pushu na `main` zažene jobe `lint`, `test` in `build`. Job `deploy` se izvede samo ob pushu na `main`, če so vsi trije jobi uspešni. Vercelova izhodna datoteka se prenese kot artefakt iz joba `build` in objavi brez ponovne gradnje.
 
+Job `e2e` se izvede samo ob pull requestu proti `main`. Z Docker Compose zažene aplikacijo s prazno bazo in izvede Playwright teste iz mape `e2e/`. Če kateri od testov pade, pade tudi job, videoposnetki neuspelih testov pa se naložijo kot artefakt `e2e-videos`. Jobi `lint`, `test` in `e2e` svoj izpis ob pull requestu dodajo kot komentar k PR, `e2e` ob padcu tudi povezavo do posnetkov.
+
 ## Uporabljene tehnologije
 
 - **Frontend:** React, TypeScript, Vite
@@ -34,6 +36,7 @@ GitHub Actions ob pull requestu proti veji `main` in ob pushu na `main` zažene 
 
 - **frontend/** – spletna aplikacija
 - **backend/** – strežniški del aplikacije
+- **e2e/** – E2E-testi (Playwright)
 - **db/** – schema podatkovne baze
 - **docs/** – dokumentacija projekta
 
@@ -113,6 +116,17 @@ npm run dev
 ```
 Aplikacija je dostopna na http://localhost:5173
 
+
+### E2E-testi
+
+Aplikacija mora teči (`docker compose up -d`). Testi v lokalno bazo dodajo testne uporabnike in dogodke.
+
+```bash
+cd e2e
+npm install
+npx playwright install chromium   # samo prvič
+npm test
+```
 
 ### Ponastavitev podatkovne baze
 
