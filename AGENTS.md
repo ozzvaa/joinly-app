@@ -27,6 +27,8 @@ docker compose down -v      # ponastavitev baze (izbriše podatke)
 Vite v razvoju preusmeri `/api` na `http://localhost:3000`. Backend bere `.env` iz korena repozitorija.
 Testi ne potrebujejo baze (backend v testih mocka `pool` iz `src/db`).
 
+E2E-testi (`cd e2e`, Playwright): `npm ci`, prvič `npx playwright install chromium`, nato `npm test`. Aplikacija mora teči na http://localhost:5173 (`docker compose up -d`); testi pišejo v lokalno bazo.
+
 MCP strežnik (`cd mcp-server`, Python ≥ 3.11, podrobnosti v `mcp-server/README.md`):
 
 | Namen | Ukaz (Windows: `.venv/Scripts/…`, Linux/macOS: `.venv/bin/…`) |
@@ -53,6 +55,8 @@ frontend/
   src/utils/            api.ts (apiUrl), format.ts + testi
   src/types.ts          skupni TS tipi za podatke iz API-ja
   src/constants.ts      konstante (npr. regije, težavnosti)
+e2e/
+  tests/                Playwright testi glavnih uporabniških tokov (*.spec.ts) + helpers.ts
 mcp-server/             MCP strežnik v Pythonu (uradni SDK mcp), kliče REST API kot račun agenta
   run.mjs               zaganjalnik za .mcp.json (Node; najde .venv)
   src/joinly_mcp/       server.py (orodja, viri), client.py (HTTP + prijava), config.py (okolje)
