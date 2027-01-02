@@ -1,0 +1,47 @@
+name: Agent Scan
+
+# Ločen workflow, ker filter "paths" velja za celoten workflow.
+on:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - .mcp.json
+      - .claude/skills/**
+      - .agents/skills/**
+
+jobs:
+  agent-scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      # Strežniki MCP se ne zaženejo: brez --dangerously-run-mcp-servers skener za vsakega
+      # vpraša za dovoljenje, prazen vhod (/dev/null) pa pomeni zavrnitev. Zastavica --ci
+      # zahteva samodejni zagon, zato je ne uporabljamo.
+      - name: Run Snyk Agent Scan
+        shell: bash
+        run: |
+          pipx run snyk-agent-scan==0.7.5 scan .mcp.json .claude/skills .agents/skills \
+            < /dev/null 2>&1 | tee agent-scan.txt
+        env:
+          SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
+          NO_COLOR: "1"
+          COLUMNS: "150"
+
+      - name: Comment results on PR
+        if: always()
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          JOB_STATUS: ${{ job.status }}
+        run: |
+          bash .github/scripts/pr-comment.sh "Izvedba Snyk Agent Scan" "$JOB_STATUS" "" agent-scan.txt |
+            gh pr comment "$PR_NUMBER" --body-file -
