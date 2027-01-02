@@ -1,6 +1,6 @@
 ---
 name: adr-syntax
-description: Write and review Architecture Decision Records for the Joinly repository using its ADR template and conventions.
+description: Write and review Architecture Decision Records (ADR) for the Joinly repository using its ADR template and conventions.
 metadata:
   short-description: Write Joinly ADRs
 ---
