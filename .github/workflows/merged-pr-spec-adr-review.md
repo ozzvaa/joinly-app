@@ -13,7 +13,6 @@ tools:
   github:
     mode: gh-proxy
     toolsets: [default]
-checkout: false
 strict: true
 network:
   allowed: []
